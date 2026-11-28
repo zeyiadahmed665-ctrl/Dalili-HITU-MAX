@@ -1,1 +1,14 @@
+[project]
+name = "dalili-hitu-max"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "httpx"
+]
+
+[tool.vercel]
+entrypoint = "server:app"
 
