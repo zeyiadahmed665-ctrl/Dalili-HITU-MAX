@@ -407,12 +407,12 @@
       "مجموع القبول في HITU كام"
      ],
      "k": "حد ادني تنسيق مجموع قبول السنه اللي فاتت مؤشر",
-     "a": "دي مؤشرات من السنة اللي فاتت بس يا صديقي، والحد النهائي بيتحدد كل سنة من التنسيق ⚠️: دبلوم فني نظام 3 سنوات حوالي 95.57%، ودبلوم فني نظام 5 سنوات حوالي 85%، وثانوية عامة علمي رياضة حوالي 63.7%. يعني لازم تتأكد من تنسيق السنة دي قبل ما تعتمد على أي رقم. 💡",
+     "a": "الحدود المنشورة في تنسيق 2026 للدبلومات الفنية هي: 92.71% لدبلوم 3 سنوات و75% لدبلوم 5 سنوات. لم نتحقق من حد أدنى رسمي للثانوية العامة علمي رياضة؛ راجع موقع التنسيق أو شؤون الطلاب للتأكد. 💡",
      "q_en": [
       "What were the minimum admission scores last year?",
       "What was the HITU admission score last year?"
      ],
-     "a_en": "These are last-year indicators only, and the final limits are set by Tansik each year ⚠️: about 95.57% for a 3-year technical diploma, about 85% for a 5-year technical diploma, and about 63.7% for Thanaweya Amma science-math. Always confirm this year Tansik limits before relying on any number. 💡"
+     "a_en": "The published 2026 Tansik minimums for technical diplomas are 92.71% for a 3-year diploma and 75% for a 5-year diploma. We have not verified an official minimum for Thanaweya Amma science-math; please check the official Tansik website or Student Affairs. 💡"
     },
     {
      "q": [
@@ -744,7 +744,7 @@
       "عرفني لو مجموعي أقل من الحد الأدنى أعمل ايه؟"
      ],
      "k": "مجموعي اقل الحد ادني اعمل مجموعك حدود استرشاديه",
-     "a": "لو مجموعك أقل من الحدود الاسترشادية (95.57% دبلوم 3 سنين، 85% دبلوم 5 سنين، 63.7% علمي رياضة)، اسأل شؤون الطلاب عن البدائل المتاحة، وتابع التنسيق لأن الحدود النهائية بتتحدد كل سنة من التنسيق."
+     "a": "لو مجموعك أقل من الحدود المنشورة في تنسيق 2026 للدبلومات (92.71% لدبلوم 3 سنوات و75% لدبلوم 5 سنوات)، اسأل شؤون الطلاب عن البدائل المتاحة. وبالنسبة للثانوية العامة علمي رياضة، راجع موقع التنسيق للتأكد من الحد الرسمي."
     },
     {
      "q": [
@@ -2204,12 +2204,12 @@
       "ثانويه عامه علمي رياضه بس ولا ايه"
      ],
      "k": "ثانويه عامه دبلوم قبول يقدم",
-     "a": "الجامعة بتقبل الثانوية العامة والدبلوم الفني المعتمد 😊، والقبول بيكون عن طريق التنسيق الإلكتروني حسب المجموع والرغبات. ومن المؤشرات اللي فاتت: ثانوية عامة علمي رياضة حوالي 63.7%، ودبلوم 3 سنوات حوالي 95.57%، ودبلوم 5 سنوات حوالي 85%، ودي مؤشرات السنة اللي فاتت بس، والحد النهائي بيتحدد كل سنة من التنسيق. 💡",
+     "a": "الجامعة بتقبل الثانوية العامة والدبلوم الفني المعتمد 😊، والقبول بيكون عن طريق التنسيق الإلكتروني حسب المجموع والرغبات. الحدود المنشورة في تنسيق 2026 للدبلومات هي 92.71% لدبلوم 3 سنوات و75% لدبلوم 5 سنوات. لم نتحقق من حد رسمي للثانوية العامة علمي رياضة؛ راجع موقع التنسيق للتأكد. 💡",
      "q_en": [
       "Does HITU accept Thanaweya Amma or only technical diplomas?",
       "Who can apply to HITU?"
      ],
-     "a_en": "The university accepts Thanaweya Amma and approved technical diplomas 😊, and admission is through the electronic Tansik based on score and wishes. Last-year indicators were: about 63.7% for Thanaweya Amma science-math, about 95.57% for a 3-year diploma, and about 85% for a 5-year diploma. These are last-year indicators only, and the final limits are set by Tansik each year. 💡"
+     "a_en": "The university accepts Thanaweya Amma and approved technical diplomas 😊, and admission is through the electronic Tansik based on score and preferences. The published 2026 minimums are 92.71% for a 3-year technical diploma and 75% for a 5-year technical diploma. We have not verified an official minimum for Thanaweya Amma science-math; please check the official Tansik website. 💡"
     },
     {
      "q": [

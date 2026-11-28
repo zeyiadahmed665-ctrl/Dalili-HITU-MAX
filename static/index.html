@@ -270,6 +270,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:26px;ov
    <button data-sec="depts">الأقسام</button>
    <button data-sec="contact">تواصل</button>
   </div>
+  <div id="gauth" style="display:none;align-items:center;gap:8px"><div id="gbtn"></div><span id="guser" style="display:none;align-items:center;gap:6px;font-size:13px"><img id="gpic" alt="" width="26" height="26" style="border-radius:50%"><span id="gname"></span><button id="gout" style="background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:2px 8px;cursor:pointer;font-size:12px">خروج</button></span></div>
   <div class="seg mini"><button id="hl-ar" class="on">العربية</button><button id="hl-en">English</button></div>
  </nav>
 
@@ -638,4 +639,24 @@ $("#mic").onclick=startVoice;
 fetch("/api/health").catch(()=>{});
 buildTeam();emojify($('#team'));showName();applyLang();initIO();setTimeout(()=>{rotStarted=true;startRot()},1900);
 new MutationObserver(()=>emojify($('#hint'))).observe($('#hint'),{childList:true,characterData:true,subtree:true});
-</script></body></html>
+</script><script>
+/* ===== تسجيل الدخول بحساب Google ===== */
+(async()=>{
+ const box=document.getElementById("gauth");let cfg;
+ try{cfg=await(await fetch("/api/auth/config")).json()}catch(e){return}
+ if(!cfg.enabled)return;
+ const btn=document.getElementById("gbtn"),usr=document.getElementById("guser");box.style.display="flex";
+ const show=u=>{btn.style.display="none";usr.style.display="inline-flex";document.getElementById("gpic").src=u.picture||"";document.getElementById("gname").textContent=u.given_name||u.name;if(typeof setName==="function"&&u.given_name)setName(u.given_name)};
+ const out=()=>{localStorage.removeItem("dalili_gtoken");usr.style.display="none";btn.style.display="";if(window.google&&google.accounts)google.accounts.id.disableAutoSelect()};
+ document.getElementById("gout").onclick=out;
+ const tok=localStorage.getItem("dalili_gtoken");
+ if(tok){try{const r=await fetch("/api/me",{headers:{Authorization:"Bearer "+tok}});if(r.ok)show(await r.json());else localStorage.removeItem("dalili_gtoken")}catch(e){}}
+ const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;
+ s.onload=()=>{google.accounts.id.initialize({client_id:cfg.client_id,callback:async resp=>{
+   const r=await fetch("/api/auth/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:resp.credential})});
+   if(r.ok){const d=await r.json();localStorage.setItem("dalili_gtoken",d.token);show(d.user)}else alert("تعذّر تسجيل الدخول، حاول مرة أخرى")}});
+  google.accounts.id.renderButton(btn,{theme:"outline",size:"medium",text:"signin_with",shape:"pill"})};
+ document.head.appendChild(s);
+})();
+</script>
+</body></html>

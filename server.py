@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from engine import Engine
 from nlp import norm
+import auth  # Google sign-in
 import llm  # optional AI link (Gemini) — local engine answers first
 
 BASE = Path(__file__).parent
@@ -98,10 +99,78 @@ def dept_overview(raw, lang):
                 return cid, ans, items
     return None
 
-# ===== التقديم الموجّه: سؤال عام عن التقديم -> نسأل عن نوع المؤهل والمجموع =====
+# ==================== بيانات القبول (عدّل من هنا وبس) ====================
+# كل رقم هنا من تنسيق 2026 الرسمي، والحد بيتحدد كل سنة من التنسيق.
+# لو حطيت None، البوت بيقول للطالب يسأل شؤون الطلاب بدل ما يخترع رقم.
+# مصادر الأرقام (تنسيق 2026):
+#   صناعي 3 سنين 92.71 و صناعي 5 سنين 75.00: بوابة الحكومة المصرية للتنسيق، بيان الحد الأدنى 2026
+#   https://tansik.digital.gov.eg/application/certificates/fani/Limits/2026/1.html  (3 سنوات)
+#   https://tansik.digital.gov.eg/application/certificates/fani/Limits/2026/2.html  (5 سنوات)
+ADM_YEAR = 2026
+ADM_MIN = {
+    "thanaweya": None,     # لا يوجد رقم رسمي موثق لدينا للثانوية العامة
+    "sanaye3": 92.71,      # ثانوي صنايع / دبلوم فني 3 سنين (تنسيق 2026)
+    "diploma5": 75.0,      # دبلوم فني 5 سنين (تنسيق 2026)
+    "institute2": None,    # معهد سنتين: مفيش حد أدنى منشور لوحده ← حطه هنا لو شؤون الطلاب أدتهولك
+}
+ADM_LABEL = {
+    "thanaweya": ("ثانوية عامة (علمي رياضة)", "Thanaweya Amma (science/math)"),
+    "sanaye3": ("ثانوي صنايع / دبلوم فني 3 سنين", "industrial secondary (3-year technical diploma)"),
+    "diploma5": ("دبلوم فني 5 سنين", "5-year technical diploma"),
+    "institute2": ("معهد سنتين (معهد فني متوسط)", "2-year technical institute"),
+    "diploma": ("دبلوم فني", "technical diploma"),
+}
+# معلومة مختصرة عن كل مؤهل (من بيانات الجامعة اللي في data/qa.json)
+ADM_INFO = {
+    "thanaweya": ("الثانوية العامة (علمي علوم وعلمي رياضة) من الفئات المقبولة في الجامعة، والتقديم عن طريق التنسيق الحكومي. القبول المعلن لعلمي رياضة، ومفيش إعلان رسمي عن أدبي.",
+                  "General secondary (science or math) is an accepted category, and admission is through the government Tansik. The announced admission is for science/math; there is no official announcement for the arts stream."),
+    "sanaye3": ("الدبلومات الفنية نظام 3 سنين (زي ثانوي صنايع) من الفئات المقبولة في الجامعة، وخريج الدبلوم الفني الصناعي ليه حق التقديم عبر التنسيق والدراسة في المسار المرن 2+2.",
+                "3-year technical diplomas (like industrial secondary) are an accepted category, and industrial technical diploma graduates can apply through Tansik and study in the flexible 2+2 track."),
+    "diploma5": ("الدبلومات الفنية نظام 5 سنين من الفئات المقبولة في الجامعة، والتقديم عن طريق التنسيق الحكومي.",
+                 "5-year technical diplomas are an accepted category, and admission is through the government Tansik."),
+    "institute2": ("فأنت خارج الفئات اللي ليها حد أدنى منشور في تنسيق الجامعات التكنولوجية (الثانوية العامة والدبلومات الفنية 3 و5 سنين).",
+                   "you are outside the categories that have a published minimum in the technological universities' Tansik (general secondary and 3-year and 5-year technical diplomas)."),
+    "diploma": ("الدبلومات الفنية (نظام 3 سنين ونظام 5 سنين) من الفئات المقبولة في الجامعة، والتقديم عن طريق التنسيق الحكومي.",
+                "Technical diplomas (3-year and 5-year systems) are an accepted category, and admission is through the government Tansik."),
+}
+DEPT_NAMES_AR = {"ai": "الذكاء الاصطناعي", "data": "علوم البيانات", "cyber": "الأمن السيبراني", "mecha": "الميكاترونكس",
+                 "auto": "الأوتوترونكس", "control": "أنظمة التحكم الصناعية", "garments": "تكنولوجيا الملابس الجاهزة"}
+DEPT_NAMES_EN = {"ai": "Artificial Intelligence", "data": "Data Science", "cyber": "Cyber Security", "mecha": "Mechatronics",
+                 "auto": "Autotronics", "control": "Industrial Control Systems", "garments": "Ready-made Garments Technology"}
+# تخصصات الدبلومات الفنية -> الأقسام المتاحة
+# المفتاح: اسم التخصص، والقيمة: {"keys": كلمات التخصص زي ما الطالب بيكتبها، "depts": أكواد الأقسام، "note": ملاحظة اختيارية}
+# أكواد الأقسام: ai, data, cyber, mecha, auto, control, garments
+# سيبها فاضية لحد ما الجدول الرسمي يجي، والبوت هيسأل الطالب عن تخصصه أول ما تتحط.
+SPEC_MAP = {
+    # "كهرباء": {"keys": ["كهربا", "كهرباء", "اليكترونيات"], "depts": ["mecha", "control"], "note": ""},
+}
+# شروط التحويل بالتفصيل (من جامعة/معهد تاني). إطار عام + شروط كل جامعة، وشروط حلوان بتتضاف هنا لما تيجي من شؤون الطلاب.
+TRANSFER_DETAILS = {
+    "ar": ("قواعد التحويل بين الجامعات التكنولوجية بيقرها المجلس الأعلى للتعليم التكنولوجي، وكل جامعة بتعلن شروطها ومواعيدها. "
+           "مثال معلن من جامعة بني سويف التكنولوجية: تقدير جيد جدًا على الأقل، وبيان حالة بالمواد بالدرجات، وشهادة حسن سير وسلوك، "
+           "وطلب تحويل بيتقدم في شؤون الطلاب، والتحويل حسب احتياج البرامج وموافقة مجلس الكلية. "
+           "شروط حلوان للسنة دي لسه مش معلنة عندي، فاسأل شؤون الطلاب (مبنى G) على حالتك انت."),
+    "en": ("Transfers between technological universities follow the Supreme Council of Technological Education's rules, and each "
+           "university publishes its own conditions and dates. One published example (Beni Suef Technological University): at least "
+           "a 'very good' grade, a course transcript with grades, a good-conduct certificate, and a transfer request filed at Student "
+           "Affairs, with transfers subject to program capacity and the faculty council's approval. HITU's conditions for this year "
+           "aren't published yet, so ask Student Affairs (Building G) about your case."),
+}
+# مصدر المثال: https://btu.edu.eg/ar/تنويه-هام-2/ (أوراق التحويل من الجامعات المناظرة، جامعة بني سويف التكنولوجية)
+
+# ===== بداية المحادثة: الخيارات اللي بتظهر للطالب =====
+START_CHIPS = {
+    "ar": ["خريج ثانوية عامة", "خريج ثانوي صنايع", "خريج معهد سنتين", "خريج دبلوم 5 سنين", "عايز أحول من جامعة تانية"],
+    "en": ["Thanaweya Amma graduate", "Industrial secondary graduate", "2-year institute graduate", "5-year diploma graduate", "I want to transfer"],
+}
+def start_chips(lang): return list(START_CHIPS[lang])
+
+# ===== التقديم الموجّه: نوع المؤهل + المجموع =====
 ADM_GENERAL_AR = re.compile(r"(عايز اقدم|عاوز اقدم|عايز التحق|عاوز التحق|التقديمات|التقديم|الالتحاق|اقدم ازاي|اقدم في الجامعه|التسجيل في الجامعه)")
 ADM_GENERAL_EN = re.compile(r"(i want to apply|want to apply|how (do i|can i) apply|admission|apply to hitu|enrol)", re.I)
-SCORE_RE = re.compile(r"(\d{2,3}(?:[.,]\d+)?)\s*%?")
+SCORE_RE = re.compile(r"(?<![\d.])(\d{2,3}(?:[.,]\d+)?)\s*%?")
+SCORE_WORDS = re.compile(r"(مجموع|درجه|نسبه|جبت|حاصل|بمعدل|معدل|score|grade|percent)")
+DUR_TAIL = re.compile(r"\s*(سن|years?)")
 PAPERS_AR = ("الأوراق المطلوبة 📄 يا {n}: بطاقة الترشيح النهائية (بتطبعها من موقع التنسيق)، وصورة شخصية ليك، "
              "وشهادة الثانوية أو المعهد أو المدرسة اللي اتخرجت منها + صور منها، وطوابع، وشهادة ميلادك المميكنة + "
              "شهادة ميلاد الأب والأم، وصور من بطاقة الرقم القومي ليك ولولي الأمر، واستمارات التجنيد للذكور حسب الحالة.")
@@ -109,6 +178,177 @@ PAPERS_EN = ("The required papers 📄, {n}: the final nomination card (print it
              "your Thanaweya Amma, institute or school certificate plus copies, stamps, your computerized birth certificate plus "
              "the birth certificates of your father and mother, copies of the national ID for you and your guardian, and military "
              "service forms for male students as applicable.")
+CERT_RE = [
+    ("institute2", r"(معهد[^.]{0,14}(سنتين|سنتان)|معهد\s*فني\s*متوسط|معهد\s*متوسط|فوق\s*متوسط)"),
+    ("sanaye3", r"(ثانوي\s*صنايع|ثانويه\s*صناعيه|ثانوي\s*صناعي|صنايع|دبلوم[^.]{0,12}(3|تلات|ثلاث)\s*سن)"),
+    ("diploma5", r"(دبلوم[^.]{0,12}(5|خمس)\s*سن|خمس\s*سنوات)"),
+    ("thanaweya", r"(ثانوي(ه)?\s*(ال)?عام(ه)?|عامه\s*رياضه|علمي\s*رياضه|علمي\s*علوم)"),
+    ("diploma", r"(دبلوم)"),
+]
+CERT_RE_EN = [
+    ("institute2", r"(2[- ]?year institute|two[- ]?year institute|technical institute|higher institute)"),
+    ("sanaye3", r"(industrial secondary|technical secondary|3[- ]?year (technical )?diploma|three[- ]?year)"),
+    ("diploma5", r"(5[- ]?year (technical )?diploma|five[- ]?year)"),
+    ("thanaweya", r"(thanaweya|general secondary|high school)"),
+    ("diploma", r"(diploma)"),
+]
+# أسئلة المستندات/المصاريف تروح لإجابتها المباشرة، مش لإجابة المؤهل
+OTHER_TOPIC = re.compile(r"(مستند|اوراق|ورق|مصاريف|رسوم|سكن|مواصلات|جدول|documents?|papers?|fees)")
+TECHNICAL = {"sanaye3", "diploma5", "institute2", "diploma"}
+
+def find_score(t):
+    """أول رقم يصلح مجموع (مش مدة زي «3 سنين»)، ويفضّل اللي جنبه %"""
+    cands = []
+    for m in SCORE_RE.finditer(t):
+        v = float(m.group(1).replace(",", "."))
+        if not 0 <= v <= 100: continue
+        if DUR_TAIL.match(t[m.end():m.end() + 8]): continue
+        cands.append((v, "%" in t[m.end():m.end() + 1] or "٪" in t[m.end():m.end() + 1]))
+    if not cands: return None
+    pct = [v for v, p in cands if p]
+    pool = pct or [v for v, _ in cands]
+    return pool[-1] if pool else None
+
+def detect_cert(msg, lang):
+    """يرجّع (نوع المؤهل, المجموع أو None) من نص الطالب"""
+    if not msg: return None, None
+    t = norm(msg) if lang == "ar" else msg.lower()
+    cert = None
+    for key, pat in (CERT_RE if lang == "ar" else CERT_RE_EN):
+        if re.search(pat, t): cert = key; break
+    if cert is None: return None, None
+    score = find_score(t)
+    if score is not None and not (SCORE_WORDS.search(t) or "%" in t or "٪" in t): score = None
+    if score is None and OTHER_TOPIC.search(t): return None, None
+    return cert, score
+
+def adm_name(lang):
+    it = [d for d in ENG[lang].items if d["cat"]["id"] == "admission"]
+    return it[0]["cat"]["name" if lang == "ar" else "name_en"] if it else ""
+
+def _num(v):
+    """80.0 -> '80' و 92.71 -> '92.71'"""
+    return ("%g" % v) if isinstance(v, float) else str(v)
+
+def cert_answer(cert, score, lang, n, with_papers=False):
+    """إجابة خريج مؤهل معين: معلوماته + الحد الاسترشادي + مقارنة بمجموعه"""
+    lab_ar, lab_en = ADM_LABEL[cert]
+    mn = ADM_MIN.get(cert)
+    if lang == "ar":
+        parts = [PAPERS_AR.format(n=n)] if with_papers else []
+        parts.append("بما إنك خريج " + lab_ar + " 📋، " + ADM_INFO[cert][0])
+        if cert == "diploma":
+            parts.append("الحدود الدنيا المعلنة في تنسيق 2026: دبلوم 3 سنين 92.71%، ودبلوم 5 سنين 75%.")
+        elif mn is None:
+            parts.append("ومفيش رقم منشور لمعهد السنتين، فمش هخترع واحد. الأرقام الرسمية لتنسيق 2026: "
+                         "دبلوم 3 سنين 92.71%، ودبلوم 5 سنين 75%. "
+                         "اسأل شؤون الطلاب (مبنى G) عن وضع معهد السنتين قبل أي خطوة.")
+        else:
+            parts.append("الحد الأدنى المعلن في تنسيق 2026 حوالي " + _num(mn) + "%.")
+        if score is not None and mn is not None:
+            if score >= mn:
+                parts.append("مجموعك " + _num(score) + "% فوق الحد الأدنى (" + _num(mn) + "%)، ففرصتك كويسة إن شاء الله. 👌")
+            else:
+                parts.append("مجموعك " + _num(score) + "% أقل من الحد الأدنى (" + _num(mn) + "%)، فالأفضل تسأل شؤون الطلاب عن بدائلك. 💡")
+        elif score is not None:
+            parts.append("مجموعك " + _num(score) + "% — قارنه بالأرقام اللي فوق، وتأكد من تنسيق السنة اللي بتقدم فيها.")
+        else:
+            parts.append("قولي مجموعك كام؟ وأنا أقولك فرصتك مقارنة بالحد الأدنى.")
+        if cert in TECHNICAL and SPEC_MAP:
+            parts.append("تخصصك إيه؟ اكتبه وأنا أقولك الأقسام المتاحة ليك.")
+        elif cert in TECHNICAL:
+            parts.append("ولو تخصصك فني، الأقسام المتاحة ليك بتتحدد حسب تخصصك ومجموعك، فاسأل شؤون الطلاب على تخصصك بالتحديد.")
+        parts.append("⚠️ دي أرقام تنسيق 2026 الرسمية، والحد بيتحدد كل سنة من التنسيق، فلازم تتأكد من تنسيق السنة اللي بتقدم فيها قبل ما تعتمد على أي رقم.")
+        return "\n\n".join(parts)
+    parts = [PAPERS_EN.format(n=n)] if with_papers else []
+    parts.append("Since you are " + ("an " if lab_en[:1] in "aeiou" else "a ") + lab_en + " graduate 📋, " + ADM_INFO[cert][1])
+    if cert == "diploma":
+        parts.append("Published 2026 Tansik minimums: 3-year diploma 92.71%, 5-year diploma 75%.")
+    elif mn is None:
+        parts.append("There is no published figure for 2-year institutes, and I won't invent one. "
+                     "The official 2026 figures: 3-year diploma 92.71%, and 5-year diploma 75%. "
+                     "Please ask Student Affairs (Building G) about 2-year institutes before taking any step.")
+    else:
+        parts.append("The published 2026 Tansik minimum is about " + _num(mn) + "%.")
+    if score is not None and mn is not None:
+        parts.append("Your score of " + _num(score) + "% is above the published minimum (" + _num(mn) + "%), so your chances look good. 👌"
+                     if score >= mn else
+                     "Your score of " + _num(score) + "% is below the published minimum (" + _num(mn) + "%), so please ask Student Affairs about your options. 💡")
+    elif score is not None:
+        parts.append("Your score of " + _num(score) + "% — compare it with the figures above and confirm the Tansik of the year you apply in.")
+    else:
+        parts.append("What is your score? I'll compare it with the indicative minimum.")
+    if cert in TECHNICAL and SPEC_MAP:
+        parts.append("What is your specialization? Type it and I'll show the programs open to you.")
+    elif cert in TECHNICAL:
+        parts.append("If your specialization is technical, the programs open to you depend on it and on your score, so ask Student Affairs about your specialization.")
+    parts.append("⚠️ These are the official 2026 Tansik figures, and the limit is set every year, so confirm the Tansik of the year you apply in before relying on any number.")
+    return "\n\n".join(parts)
+
+def spec_answer(spec_text, lang, n):
+    """الأقسام المتاحة لتخصص الطالب (من SPEC_MAP)"""
+    t = norm(spec_text) if lang == "ar" else spec_text.lower()
+    hit = None
+    for name, row in SPEC_MAP.items():
+        if any(k in t for k in row.get("keys", [name])): hit = (name, row); break
+    if lang == "ar":
+        if not hit:
+            return ("التخصص ده مش متسجل عندي في جدول التخصصات، فمش هقولك أقسام على غير أساس. "
+                    "اسأل شؤون الطلاب (مبنى G) عن الأقسام المتاحة لتخصصك، أو اكتب اسم تخصص تاني.")
+        name, row = hit
+        depts = "، ".join(DEPT_NAMES_AR.get(d, d) for d in row.get("depts", []))
+        out = "تخصص " + name + " 🎓 الأقسام المتاحة ليه: " + depts + "."
+        if row.get("note"): out += "\n\n" + row["note"]
+        return out + "\n\n⚠️ الأماكن بتتحدد كل سنة من شؤون الطلاب حسب مجموعك، فتأكد منهم قبل ما تعتمد على حاجة."
+    if not hit:
+        return ("That specialization isn't in my table, so I won't guess your programs. "
+                "Ask Student Affairs (Building G) about the programs open to your specialization.")
+    name, row = hit
+    depts = ", ".join(DEPT_NAMES_EN.get(d, d) for d in row.get("depts", []))
+    out = "Programs open to " + name + " 🎓: " + depts + "."
+    if row.get("note"): out += "\n\n" + row["note"]
+    return out + "\n\n⚠️ Places are set each year by Student Affairs according to your score, so confirm with them."
+
+# ===== التحويلات =====
+TRANSFER_RE = re.compile(r"(تحويل|احول|منقول|نقل قيد|معادل|معادله|جامعه تانيه|جامعه تاني|من اكتوبر|القاهره الجديده|تكنولوجيا اكتوبر|transfer)")
+TRANSFER_RULES = {
+    "ar": ["التحويل بيتعمل عن طريق شؤون الطلاب (مبنى G)، ومفيش تقديم ورقي مباشر للجامعة — التقديم الأساسي بيكون عن طريق التنسيق الحكومي.",
+           "لو كنت اترشحت قبل كده لجامعة تكنولوجية تانية، مش هينفع تتقبل في HITU بنفس الترشيح، ولازم ترجع لمكتب التنسيق الأول.",
+           "تغيير القسم بعد القبول برضه عن طريق شؤون الطلاب، وحسب الأماكن المتاحة وشروط القسم."],
+    "en": ["Transfers are handled by Student Affairs (Building G); there is no direct paper application — the main admission route is the government Tansik.",
+           "If you were already nominated to another technological university, you cannot be accepted at HITU with that nomination; go back to the Tansik office first.",
+           "Changing your program after admission is also done through Student Affairs, subject to available places and the program's rules."],
+}
+def is_transfer(text, lang):
+    return bool(TRANSFER_RE.search(norm(text) if lang == "ar" else text.lower()))
+
+def transfer_answer(lang, n):
+    if lang == "ar":
+        out = "التحويل 📋 يا " + n + ":\n" + "\n".join("• " + x for x in TRANSFER_RULES["ar"])
+        if TRANSFER_DETAILS.get("ar"):
+            out += "\n\n" + TRANSFER_DETAILS["ar"]
+        else:
+            out += ("\n\nشروط التحويل بالتفصيل (الحد الأدنى، المستندات، والمواعيد) لسه مش متسجلة عندي، "
+                    "فاسأل شؤون الطلاب (مبنى G) قبل أي خطوة. 💡")
+        return out
+    out = "Transfers 📋, " + n + ":\n" + "\n".join("• " + x for x in TRANSFER_RULES["en"])
+    if TRANSFER_DETAILS.get("en"):
+        out += "\n\n" + TRANSFER_DETAILS["en"]
+    else:
+        out += "\n\nThe detailed transfer conditions (minimum, documents, dates) aren't recorded yet, so ask Student Affairs (Building G) before taking any step. 💡"
+    return out
+
+def ask_cert(lang, n):
+    """سؤال نوع المؤهل + المجموع"""
+    if lang == "ar":
+        return ("تمام يا " + n + " 😊، عشان أفيدك صح: انت خريج إيه؟ اختار من اللي تحت، وقولي مجموعك كام كمان.")
+    return ("Great, " + n + " 😊 — which certificate do you hold? Pick one below and tell me your score too.")
+
+def cert_chips(lang):
+    if lang == "ar":
+        return ["ايه هي خطوات التقديم للجامعه", "اجيب المستندات منين؟", "المصاريف كام في الجامعه"]
+    return ["What are the admission steps?", "Where do I get the documents?", "How much are the fees?"]
+
 def is_adm_general(text, lang):
     w = text.split()
     if len(w) > 8: return False
@@ -117,56 +357,6 @@ def is_adm_general(text, lang):
         if re.search(r"(خطوات|شروط|مستندات|ورق|حد|مصاريف|مجموع|نظام|شكوى|شكاوي|اشتكي|اشتكى|امتى|متى|موعد|مواعيد)", text): return False
     elif re.search(r"(steps|requirements|documents|minimum|fees|score|system)", text, re.I): return False
     return bool((ADM_GENERAL_AR if lang == "ar" else ADM_GENERAL_EN).search(text))
-def guided_admission_answer(msg, lang, n):
-    """يرد على إجابة المستخدم (نوع المؤهل والمجموع) بعد سؤال التقديم الموجّه."""
-    m = msg if lang == "ar" else msg.lower()
-    typ = None
-    if lang == "ar":
-        if re.search(r"(معهد|دبلوم|فني)", m): typ = "diploma"
-        elif re.search(r"(مدرسه|مدرسة|ثانوي)", m): typ = "school"
-    else:
-        if re.search(r"(institute|diploma|technical)", m): typ = "diploma"
-        elif re.search(r"(school|thanaweya)", m): typ = "school"
-    sc = SCORE_RE.search(m.replace(",", "."))
-    score = float(sc.group(1)) if sc else None
-    if typ is None and score is None: return None
-    warn_ar = (" ⚠️ دي مؤشرات من السنة اللي فاتت بس، والحد النهائي بيتحدد كل سنة من التنسيق، "
-               "فلازم تتأكد من تنسيق السنة دي قبل ما تعتمد على أي رقم.")
-    warn_en = (" ⚠️ These are last-year indicators only, and the final limits are set by Tansik each year, "
-               "so confirm this year's limits before relying on any number.")
-    if lang == "ar":
-        parts = [PAPERS_AR.format(n=n)]
-        if typ == "diploma":
-            parts.append("بما إنك خريج معهد (دبلوم فني) 📋، الحدود الاسترشادية من السنة اللي فاتت: دبلوم 3 سنين حوالي 95.57%، ودبلوم 5 سنين حوالي 85%.")
-            if score is not None:
-                if score >= 95.57: parts.append(f"مجموعك {score}% فوق الحد الاسترشادي للنظامين، ففرصتك كويسة إن شاء الله. 👌")
-                elif score >= 85: parts.append(f"مجموعك {score}% فوق الحد الاسترشادي لدبلوم 5 سنين (85%)، لكن أقل من حد دبلوم 3 سنين (95.57%).")
-                else: parts.append(f"مجموعك {score}% أقل من الحدود الاسترشادية (85% لدبلوم 5 سنين و95.57% لدبلوم 3 سنين)، فالأفضل تسأل شؤون الطلاب عن بدائلك. 💡")
-        elif typ == "school":
-            parts.append("بما إنك خريج مدرسة (ثانوية عامة) 📋، الحد الاسترشادي من السنة اللي فاتت لعلمي رياضة حوالي 63.7%.")
-            if score is not None:
-                if score >= 63.7: parts.append(f"مجموعك {score}% فوق الحد الاسترشادي لعلمي رياضة (63.7%)، ففرصتك كويسة إن شاء الله. 👌")
-                else: parts.append(f"مجموعك {score}% أقل من الحد الاسترشادي لعلمي رياضة (63.7%)، فالأفضل تسأل شؤون الطلاب عن بدائلك. 💡")
-        elif score is not None:
-            parts.append(f"مجموعك {score}% — قارنه بالحدود الاسترشادية من السنة اللي فاتت: دبلوم 3 سنين 95.57%، دبلوم 5 سنين 85%، ثانوية عامة علمي رياضة 63.7%.")
-        parts.append(warn_ar)
-        return "\n\n".join(parts)
-    parts = [PAPERS_EN.format(n=n)]
-    if typ == "diploma":
-        parts.append("Since you are an institute (technical diploma) graduate 📋, last year's indicative minimums: 3-year diploma about 95.57%, 5-year diploma about 85%.")
-        if score is not None:
-            if score >= 95.57: parts.append(f"Your score of {score}% is above the indicative minimum for both systems, so your chances look good. 👌")
-            elif score >= 85: parts.append(f"Your score of {score}% is above the 5-year diploma minimum (85%) but below the 3-year one (95.57%).")
-            else: parts.append(f"Your score of {score}% is below the indicative minimums (85% for 5-year and 95.57% for 3-year diplomas), so please ask Student Affairs about your options. 💡")
-    elif typ == "school":
-        parts.append("Since you are a school (Thanaweya Amma) graduate 📋, last year's indicative minimum for science-math was about 63.7%.")
-        if score is not None:
-            if score >= 63.7: parts.append(f"Your score of {score}% is above the science-math indicative minimum (63.7%), so your chances look good. 👌")
-            else: parts.append(f"Your score of {score}% is below the science-math indicative minimum (63.7%), so please ask Student Affairs about your options. 💡")
-    elif score is not None:
-        parts.append(f"Your score of {score}% — compare it with last year's indicative minimums: 3-year diploma 95.57%, 5-year diploma 85%, Thanaweya Amma science-math 63.7%.")
-    parts.append(warn_en)
-    return "\n\n".join(parts)
 
 FLOOR = {"ar": 0.38, "en": 0.27}
 
@@ -245,28 +435,39 @@ def chat(r: Req):
         flat = EMOJI_RE.sub(lambda m: m.group(0), orig); rea = next((v for _, em, v in REACT if any(c in flat for c in em)), DEFAULT_REACT)
         return {"lang": lang, "answer": rea[lang].format(n=n), "followups": sugg(lang) if any(c in flat for c in "🤔🧐😕🤷❓❔") else []}
     raw = clean; msg = raw.lower() if lang == "en" else norm(raw); base = {"lang": lang}
-    if not msg: return {**base, "answer": t["empty"].format(n=n), "followups": sugg(lang)}
+    if not msg: return {**base, "answer": t["empty"].format(n=n), "followups": start_chips(lang)}
     st = small_talk(raw, lang)
-    if st: return {**base, "answer": t[st].format(n=n), "followups": sugg(lang) if st != "hru" else []}
+    if st: return {**base, "answer": t[st].format(n=n), "followups": start_chips(lang) if st != "hru" else []}
     if re.search(MEM_AR if lang == "ar" else MEM_EN, msg):
         a, fu = memory(r.history, lang, n); return {**base, "answer": a, "followups": fu}
     w = msg.split()
-    if any(msg.startswith(g) for g in GREET[lang]) and len(w) <= 3: return {**base, "answer": t["hi"].format(n=n), "followups": sugg(lang)}
-    if any(x in msg for x in THANKS[lang]) and len(w) <= 4: return {**base, "answer": t["thx"].format(n=n), "followups": sugg(lang)}
-    # التقديم الموجّه: إجابة المستخدم (نوع المؤهل / المجموع) بعد سؤال التقديم
+    if any(msg.startswith(g) for g in GREET[lang]) and len(w) <= 3: return {**base, "answer": t["hi"].format(n=n), "followups": start_chips(lang)}
+    if any(x in msg for x in THANKS[lang]) and len(w) <= 4: return {**base, "answer": t["thx"].format(n=n), "followups": start_chips(lang)}
+    # ===== نوع المؤهل (ثانوية / صنايع / معهد سنتين / دبلوم 5) + المجموع =====
     prev_q = r.history[-1].q if r.history else ""
-    if prev_q and is_adm_general(prev_q, lang):
-        ga = guided_admission_answer(raw, lang, n)
-        if ga:
-            adm_items = [d for d in ENG[lang].items if d["cat"]["id"] == "admission"]
-            return {**base, "answer": ga, "category": adm_items[0]["cat"]["name" if lang == "ar" else "name_en"] if adm_items else "", "cid": "admission", "id": adm_items[1]["id"] if len(adm_items) > 1 else None, "followups": sugg(lang)}
+    prev_cert = detect_cert(prev_q, lang)[0] if prev_q else None
+    cert, score = detect_cert(raw, lang)
+    if cert is None and prev_cert:
+        m_bare = re.fullmatch(r"\s*(\d{2,3}(?:[.,]\d+)?)\s*[%٪]?\s*", raw)
+        if m_bare and 0 <= float(m_bare.group(1).replace(",", ".")) <= 100:
+            cert, score = prev_cert, float(m_bare.group(1).replace(",", "."))
+    if cert is None and score is not None and prev_cert:
+        cert = prev_cert                     # الطالب بعت المجموع لوحده بعد ما اختار مؤهله
+    if cert is None and prev_cert in TECHNICAL and SPEC_MAP and not is_transfer(raw, lang):
+        return {**base, "answer": spec_answer(raw, lang, n), "category": adm_name(lang), "cid": "admission", "followups": cert_chips(lang)}
+    if cert:
+        return {**base, "answer": cert_answer(cert, score, lang, n, with_papers=bool(prev_q and is_adm_general(prev_q, lang))),
+                "category": adm_name(lang), "cid": "admission", "followups": cert_chips(lang)}
+    if score is not None:
+        m = raw.lower() if lang == "en" else norm(raw)
+        if re.search(r"(مجموع|درجه|نسبه|جبت|معدل|score|grade)", m) and re.search(r"(اقدم|تقديم|قبول|تنسيق|مجموع|apply|admission)", m):
+            return {**base, "answer": ask_cert(lang, n), "category": adm_name(lang), "cid": "admission", "followups": start_chips(lang)}
+    # ===== التحويلات =====
+    if is_transfer(raw, lang):
+        return {**base, "answer": transfer_answer(lang, n), "category": adm_name(lang), "cid": "admission", "followups": cert_chips(lang)}
     # سؤال عام عن التقديم -> نسأل عن نوع المؤهل والمجموع
     if is_adm_general(raw, lang):
-        ask_ar = ("تمام يا {n} 😊، عشان أفيدك صح في التقديم، عرفني: انت خريج معهد ولا مدرسة؟ ومجموعك كام؟")
-        ask_en = ("Great, {n} 😊, so I can help you properly with admission, tell me: are you an institute graduate or a school graduate? And what is your score?")
-        adm_items = [d for d in ENG[lang].items if d["cat"]["id"] == "admission"]
-        fu = ["خريج معهد (دبلوم فني)", "خريج مدرسة (ثانوية عامة)"] if lang == "ar" else ["Institute graduate (technical diploma)", "School graduate (Thanaweya Amma)"]
-        return {**base, "answer": (ask_ar if lang == "ar" else ask_en).format(n=n), "category": adm_items[0]["cat"]["name" if lang == "ar" else "name_en"] if adm_items else "", "cid": "admission", "id": adm_items[1]["id"] if len(adm_items) > 1 else None, "followups": fu}
+        return {**base, "answer": ask_cert(lang, n), "category": adm_name(lang), "cid": "admission", "followups": start_chips(lang)}
     # strip "كلمني عن / tell me about" قبل المطابقة
     stripped = strip_prefix(raw, lang)
     ov = overview(stripped, lang)
@@ -340,6 +541,7 @@ def ai_status():
     """Is the AI link on? (never exposes the key, only whether one is set)"""
     return llm.status()
 
+app.include_router(auth.router)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 @app.get("/")
 def index(): return FileResponse(BASE / "static" / "index.html")
