@@ -1,0 +1,62 @@
+Dalili — دليل جامعة حلوان التكنولوجية الدولية HITU
+Developed by unlimited team under the supervision of Mostafa Apo Soliman
+
+================ تشغيل المشروع | How to run ================
+
+1) فك الضغط عن الملف، وادخل على مجلد dalili_site
+   Unzip, then enter the dalili_site folder.
+
+2) ثبّت المكتبات | Install dependencies:
+   pip install -r requirements.txt
+   (لو pip رفض التثبيت على نظامك، استخدم بيئة افتراضية:
+    python3 -m venv venv
+    venv\Scripts\activate        (Windows)
+    source venv/bin/activate      (Mac / Linux)
+    pip install -r requirements.txt)
+
+3) (اختياري | optional) إعادة بناء قاعدة المعرفة وتدريب الحدود:
+   python -m tools.build
+   python -m tools.train
+
+4) شغّل السيرفر | Start the server:
+   uvicorn server:app --port 8000
+
+5) افتح المتصفح | Open your browser:
+   http://localhost:8000
+   الصوت (كتابة بالصوت والقراءة الصوتية) يعمل على localhost أو HTTPS
+   في Chrome أو Edge.
+   Voice (speech-to-text and read-aloud) works on localhost / HTTPS
+   in Chrome or Edge.
+
+================ الربط بالذكاء الاصطناعي (اختياري) | AI link ================
+دليلي فيه ربط جاهز بـ Google Gemini (ملف llm.py) — شوف AI-LINK.md.
+المحرك المحلي بيجاوب الأول، والذكاء الاصطناعي بيشتغل بس للأسئلة
+اللي ملهاش إجابة موثقة. من غير مفتاح، البوت بيشتغل محلي عادي.
+المفتاح المجاني من https://aistudio.google.com/apikey (من غير بطاقة)،
+وحطه في ملف .env (انسخ .env.example) أو كمتغير بيئة GEMINI_API_KEY.
+المفتاح سرّي — متحطوش في الكود ولا على GitHub ولا في الشات.
+اختبر الربط من: http://localhost:8000/api/ai-status
+
+================ ملاحظة مهمة | Important note ================
+المصاريف بتتعلن من الجامعة كل سنة، والحدود الدنيا للقبول بيتحددها
+التنسيق كل سنة. لازم تتأكد منهم من شؤون الطلاب أو من الموقع الرسمي
+hitu.edu.eg قبل الدفع أو الاعتماد على أي رقم.
+Fees are announced by the university each year and admission limits
+are set by Tansik each year. Always confirm them from Student Affairs
+or the official site hitu.edu.eg before payment.
+
+================ إضافات جديدة | What's new ================
+- الألوان الجديدة: خلفية #0B1F2E (كحلي بترولي غامق)، أخضر مائل
+  للتركوازي #2A9D8F، وذهبي هادئ #E9C46A.
+  New colours: background #0B1F2E, primary teal #2A9D8F, accent soft gold #E9C46A.
+- جرّب تقول "كلمني عن قسم AI" أو "Tell me about the Data Science program"
+  أو اكتب اسم قسم لوحده زي "AI" — البوت هيشرح لك القسم كامل: الدراسة
+  والمستقبل والشغل. Try "كلمني عن قسم AI" or just type a department name.
+- التقديم الموجّه: اسأل "عايز اقدم في الجامعة" والبوت هيسألك انت خريج
+  معهد ولا مدرسة ومجموعك كام، وبعدها يقولك الورق المطلوب وإرشادات
+  حسب مجموعك. Guided admission: ask about التقديم and answer with
+  your school/institute type and score.
+- "مين صممك؟" بيرد: mostafa apo soliman، المطور الأساسي وقائد الفريق
+  والمشرف التنفيذي لفريق unlimited.
+- صفحة الجامعة الرسمية على فيسبوك: https://www.facebook.com/share/1DCWpGBJHM/
+  روابط الواتساب والإنستجرام والتليجرام هتتضاف لما يبعتها قائد المشروع.
