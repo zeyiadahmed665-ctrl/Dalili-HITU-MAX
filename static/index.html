@@ -497,12 +497,6 @@ body:not([data-theme="light"]) .hb-logo-in img.only-dark{filter:url(#dlLogoOnDar
 
 /* About robot: blend the photo into the page background (both themes) */
 .arch{box-shadow:none!important}
-.archin img{
- -webkit-mask-image:linear-gradient(to right,transparent 0,#000 20%,#000 80%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 13%,#000 86%,transparent 100%);
- -webkit-mask-composite:source-in;
- mask-image:linear-gradient(to right,transparent 0,#000 20%,#000 80%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 13%,#000 86%,transparent 100%);
- mask-composite:intersect;
-}
 body[data-theme="light"] .archin img{mix-blend-mode:multiply}
 
 /* ===== Robot blended into the page (no visible image box) ===== */
@@ -659,7 +653,7 @@ body[data-theme="light"]{--cb:#2F7FD0;--cb-line:.20;--cb-pulse:.8;--cb-dot:.5}
      <div class="stat io" style="--d:.26s"><b><span class="num" data-n="12">0</span></b><span data-i="stat4">ميزة أساسية</span></div>
     </div>
    </div>
-   <div class="about-img io" style="--d:.15s"><div class="arch"><div class="archin"><img class="theme-robot-image" src="/static/images/DALILWHITE MODE.jpeg" data-light-src="/static/images/DALILWHITE MODE.jpeg" data-dark-src="/static/images/DALILDARK MODE.jpeg" alt="روبوت دليلي المساعد الجامعي" decoding="async"></div></div></div>
+   <div class="about-img io" style="--d:.15s"><div class="arch"><div class="archin"><img class="theme-robot-image" src="/static/images/DALILWHITE-MODE-transparent.png" data-light-src="/static/images/DALILWHITE-MODE-transparent.png" data-dark-src="/static/images/DALILDARK-MODE-transparent.png" alt="روبوت دليلي المساعد الجامعي" decoding="async"></div></div></div>
   </div>
   <div class="team" id="team"></div>
  </section>
