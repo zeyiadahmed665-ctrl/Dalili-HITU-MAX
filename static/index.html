@@ -456,7 +456,6 @@ body[data-theme="light"] .hbanner{background:#fff;border-color:rgba(23,63,104,.1
 .hb-copy{position:absolute;top:11%;right:6%;width:36%;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;direction:rtl}
 .hb-copy:before{display:none}
 .hb-logo{width:100%;padding:0;margin-bottom:2.2cqw;border-radius:2.4cqw}
-body:not([data-theme="light"]) .hb-logo{background:rgba(246,249,252,.96);padding:1.1cqw 1.6cqw;box-shadow:0 10px 34px -12px rgba(0,0,0,.6),0 0 0 1px rgba(198,162,74,.5)}
 .hb-logo-in{position:relative;width:100%;aspect-ratio:747/299;overflow:hidden}
 .hb-logo img{position:absolute;width:137.1%;height:auto;left:-18.47%;top:-121.4%;max-width:none}
 .hb-copy .hd{font-size:max(12px,1.32cqw);line-height:1.95;max-width:none;color:#E3EAF3;font-weight:600}
@@ -477,7 +476,6 @@ body:not([data-theme="light"]) .hb-ask i{color:#E4C978}
  .hb-bg{position:static;height:auto;aspect-ratio:1344/756}
  .hb-copy{position:static;width:auto;padding:14px 18px 6px;margin-top:0}
  .hb-logo{position:absolute;top:11cqw;right:8cqw;width:35cqw;margin:0;border-radius:3cqw}
- body:not([data-theme="light"]) .hb-logo{padding:1.4cqw 2cqw}
  .hb-copy .hd{font-size:14.5px}
  .hb-copy .rot{font-size:14px;margin-top:8px}
  .hb-start{position:static;margin:10px 14px 16px;height:54px;padding:5px;gap:8px}
@@ -492,9 +490,10 @@ html[lang="en"] .hb-ask{direction:ltr;justify-content:flex-start}
 @media(max-width:760px){
  .hb-logo{right:4cqw;width:42cqw;top:8cqw}
  html:not([lang="en"]) .hb-copy .hd{position:absolute;top:calc(8cqw + 16.8cqw + 2.6cqw);right:4cqw;width:42cqw;margin:0;padding:0;font-size:max(9px,2.45cqw);line-height:1.7;font-weight:700;text-align:center}
- html:not([lang="en"]) body:not([data-theme="light"]) .hb-logo{padding:1.2cqw 1.8cqw}
  html:not([lang="en"]) .hb-copy{padding-top:10px}
 }
+
+body:not([data-theme="light"]) .hb-logo-in img.only-dark{filter:url(#dlLogoOnDark) drop-shadow(0 4px 18px rgba(0,0,0,.35))}
 </style></head>
 <body>
 <div id="pre"><div class="pre-in">
@@ -503,6 +502,15 @@ html[lang="en"] .hb-ask{direction:ltr;justify-content:flex-start}
  <div class="pre-bar"><i id="preFill"></i></div>
  <div class="pre-status" data-i="prestatus">جارٍ تجهيز دليلك الذكي…</div>
 </div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+ <filter id="dlLogoOnDark" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+  <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  4 0 -4 0 0" result="goldM"/>
+  <feComposite in="goldM" in2="SourceGraphic" operator="in" result="gold"/>
+  <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0.96  0 0 0 0 0.97  0 0 0 0 0.99  -4 0 4 0 0" result="navyM"/>
+  <feComposite in="navyM" in2="SourceGraphic" operator="in" result="navy"/>
+  <feMerge><feMergeNode in="navy"/><feMergeNode in="gold"/></feMerge>
+ </filter>
+</defs></svg>
 <canvas id="bg"></canvas><div class="vig"></div>
 
 <section id="hero"><div class="hw">
