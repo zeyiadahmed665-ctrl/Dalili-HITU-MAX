@@ -491,20 +491,22 @@ def chat(r: Req):
             m = getattr(E.T, "match", None) or __import__("nlp").match
             if sum(any(m(tq, x) for x in rk[0][1]["qt"]) for tq in qt) >= 2: top, rest, close = rk[0], rk[1:4], True
     if not top:
-        # No confident local answer -> try the AI link (Gemini, grounded
-        # in the closest qa.json entries). Any failure falls back to the
-        # local "I don't know" answer below; the chat never breaks.
-        ai = None
-        if llm.is_configured():
-            ctx = [
-                {"q": x["qs"][0], "a": x["ans"]}
+        # Gemini may select a saved FAQ candidate, but it may never compose
+        # an answer. The response always comes verbatim from qa.json.
+        if llm.is_configured() and not year_fee_query:
+            candidates = [
+                {"id": x["id"], "q": x["qs"][0], "score": score}
                 for score, x in rk[:5]
-                if not year_fee_query and score >= FLOOR[lang]
+                if score >= FLOOR[lang]
             ]
-            if ctx:
-                ai = llm.ask_llm(raw, lang, n, ctx)
-        if ai:
-            return {**base, "answer": ai, "source": "ai", "followups": sugg(lang)}
+            selected = llm.select_match(raw, lang, candidates) if candidates else None
+            if selected is not None:
+                chosen_id = candidates[selected]["id"]
+                chosen = next((x for x in E.items if x["id"] == chosen_id), None)
+                if chosen is not None:
+                    top = (chosen["score"] if "score" in chosen else E.score(qt, chosen), chosen)
+                    rest = [(sc, item) for sc, item in rk if item["id"] != chosen_id][:3]
+    if not top:
         return {**base, "answer": t["none"].format(n=n), "followups": sugg(lang)}
     s, d = top; it = d["it"]
     lead = (random.choice(t["leads"]).format(n=n) + " ") if r.turn % 2 == 0 else ""
