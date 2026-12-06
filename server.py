@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from engine import Engine
+from semantic_selector import select_record
 from nlp import norm
 import auth  # Google sign-in
 import llm  # optional AI link (Gemini) — local engine answers first
@@ -85,8 +86,42 @@ DEPT_KEYS = {
  "control": ({"تحكم", "صناعي", "control"}, {"control", "industrial"}),
  "garments": ({"ملابس", "جاهزه", "نسيج", "garments"}, {"garment", "garments", "textile"}),
 }
+def department_list_overview(raw, lang):
+    """عرض قائمة البرامج عند السؤال العام، من قاعدة البيانات مباشرة."""
+    E = ENG[lang]
+    q = set(E.T.toks(raw))
+
+    terms = {"قسم", "برنامج"} if lang == "ar" else {"department", "departments", "program", "programs"}
+    if not q & terms:
+        return None
+
+    if lang == "ar":
+        if re.search(r"(انا|تبع|اتقبلت|اتوزعت|مكاني|بطاقه|ترشيح|قسمي)", norm(raw)):
+            return None
+        dept_words = set().union(*(v[0] for v in DEPT_KEYS.values()))
+    else:
+        if re.search(r"(my department|which department am i|assigned to)", raw, re.I):
+            return None
+        dept_words = set().union(*(v[1] for v in DEPT_KEYS.values()))
+
+    if q & dept_words:
+        return None
+
+    items = [d for d in E.items if d["cat"]["id"] == "departments"]
+    if not items:
+        return None
+
+    return "departments", items[0]["ans"], items
+
+
 def dept_overview(raw, lang):
     """اسم قسم لوحده أو 'كلمني عن قسم X' -> إجابة كاملة: الدراسة + المستقبل + الشغل."""
+    specific_ar = r"(فين|أين|اين|مكان|عنوان|مصاريف|رسوم|تكلفة|تكاليف|سعر|بكام|كام|مدة|سنين|سنة|مواد|مقررات|منهج|متطلبات|شروط)"
+    specific_en = r"\b(where|location|located|address|fees?|cost|price|how much|duration|how long|subjects?|courses?|curriculum|requirements?)\b"
+
+    if re.search(specific_ar if lang == "ar" else specific_en, raw, re.I):
+        return None
+
     E = ENG[lang]; q = set(E.T.toks(raw))
     if not q or len(q) > 5: return None
     extra = {"قسم", "برنامج", "تكنولوجيا", "department", "program", "technology"} if lang == "ar" else {"department", "program", "technology"}
@@ -360,6 +395,7 @@ def is_adm_general(text, lang):
     return bool((ADM_GENERAL_AR if lang == "ar" else ADM_GENERAL_EN).search(text))
 
 FLOOR = {"ar": 0.38, "en": 0.27}
+CLOSE_TOPIC_ENABLED = False   # closest-topic fallback is disabled: a low-confidence match must not be shown as an answer. FLOOR still feeds the AI context.
 
 class H(BaseModel):
     q: str = ""
@@ -471,6 +507,25 @@ def chat(r: Req):
         return {**base, "answer": ask_cert(lang, n), "category": adm_name(lang), "cid": "admission", "followups": start_chips(lang)}
     # strip "كلمني عن / tell me about" قبل المطابقة
     stripped = strip_prefix(raw, lang)
+    asks_department_heads = (
+        any(x in stripped for x in (
+            "رئيس قسم", "رؤساء الأقسام", "رؤساء اقسام",
+            "رؤساء القسم", "رئيس الأقسام"
+        ))
+        if lang == "ar"
+        else any(x in stripped.lower() for x in (
+            "head of", "department head", "heads of"
+        ))
+    )
+    dl = None if asks_department_heads else department_list_overview(stripped, lang)
+    if dl:
+        cid, text, items = dl
+        cat = items[0]["cat"]
+        return {**base, "answer": ICON.get(cid, "🎓") + " " + text,
+                "category": cat["name" if lang == "ar" else "name_en"],
+                "cid": cid, "id": items[0]["id"],
+                "followups": [d["qs"][0] for d in items[:4]]}
+
     ov = overview(stripped, lang)
     if ov:
         cid, text, items = ov; cat = items[0]["cat"]
@@ -479,46 +534,46 @@ def chat(r: Req):
     if dv:
         cid, text, items = dv; cat = items[0]["cat"]
         return {**base, "answer": ICON.get(cid, "🎓") + " " + text, "category": cat["name" if lang == "ar" else "name_en"], "cid": cid, "id": items[0]["id"], "followups": [d["qs"][0] for d in items[:4]]}
-    last = r.last_id if r.last_id is not None else next((h.id for h in reversed(r.history) if h.id is not None), None)
-    E = ENG[lang]; top, rest = E.search(stripped, last); close = False
-    year_fee_query = bool(
-        re.search(r"(20\d{2})", raw)
-        and re.search(r"(مصروف|مصاريف|رسوم|tuition|fees)", raw, re.I)
-    )
-    qt = E.T.toks(stripped); rk = E.rank(qt, None)
-    if not top and not year_fee_query:          # لا نقبل إجابة تقريبية للمصروفات في سنة محددة
-        if rk and rk[0][0] >= FLOOR[lang] and len(qt) >= 2:
-            m = getattr(E.T, "match", None) or __import__("nlp").match
-            if sum(any(m(tq, x) for x in rk[0][1]["qt"]) for tq in qt) >= 2: top, rest, close = rk[0], rk[1:4], True
-    if not top:
-        # No confident local answer -> try the AI link (Gemini, grounded
-        # in the closest qa.json entries). Any failure falls back to the
-        # local "I don't know" answer below; the chat never breaks.
-        ai = None
-        if llm.is_configured():
-            ctx = [
-                {"q": x["qs"][0], "a": x["ans"]}
-                for score, x in rk[:5]
-                if not year_fee_query and score >= FLOOR[lang]
-            ]
-            if ctx:
-                ai = llm.ask_llm(raw, lang, n, ctx)
-        if ai:
-            return {**base, "answer": ai, "source": "ai", "followups": sugg(lang)}
+    # Gemini selects a verified KB record; the server returns its original answer.
+    E = ENG[lang]
+    record = select_record(raw, lang)
+
+    if not record:
         return {**base, "answer": t["none"].format(n=n), "followups": sugg(lang)}
-    s, d = top; it = d["it"]
-    lead = (random.choice(t["leads"]).format(n=n) + " ") if r.turn % 2 == 0 else ""
-    paras = [d["ans"]]
-    # اعرض الإجابة الأساسية فقط، دون إضافة معلومات قد لا ترتبط بالسؤال
-    used = {d["id"]}
-    if close:
-        pre = (f"🔎 لم أجد إجابة مطابقة تمامًا يا {n}، لكن أقرب موضوع هو «{d['qs'][0]}»:" if lang == "ar" else f"🔎 I couldn't find an exact match, {n}, but the closest topic is \"{d['qs'][0]}\":")
-        text = pre + "\n\n" + "\n\n".join(paras)
-    else:
-        text = (lead or (ICON.get(d["cat"]["id"], "🎓") + " ")) + paras[0] + ("\n\n" + "\n\n".join(paras[1:]) if len(paras) > 1 else "")
-    out = {**base, "answer": text, "category": d["cat"]["name" if lang == "ar" else "name_en"], "cid": d["cat"]["id"], "id": d["id"], "score": round(s, 2),
-           "followups": [x["qs"][0] for _, x in rest if x["cat"]["id"] == d["cat"]["id"] and x["id"] not in used][:3] or sugg(lang, 3, d["id"])}
-    if it.get("img"): out["image"] = {"url": f"/static/images/{it['img']}.jpg", "caption": CAP[lang].get(it["img"], "")}
+
+    try:
+        category_id, index = record["id"].split(":", 1)
+        category = next(
+            c for c in E.kb["categories"] if c["id"] == category_id
+        )
+        source_item = category["items"][int(index)]
+        d = next(
+            x for x in E.items
+            if x["cat"]["id"] == category_id and x["it"] is source_item
+        )
+
+        if d["ans"] != record["answer"]:
+            raise ValueError("Answer mismatch")
+
+    except (KeyError, ValueError, IndexError, StopIteration):
+        return {**base, "answer": t["none"].format(n=n), "followups": sugg(lang)}
+
+    out = {
+        **base,
+        "answer": record["answer"],
+        "category": d["cat"]["name" if lang == "ar" else "name_en"],
+        "cid": category_id,
+        "id": d["id"],
+        "followups": sugg(lang, 3, d["id"]),
+    }
+
+    if d["it"].get("img"):
+        img = d["it"]["img"]
+        out["image"] = {
+            "url": f"/static/images/{img}.jpg",
+            "caption": CAP[lang].get(img, ""),
+        }
+
     return out
 
 @app.get("/api/categories")
