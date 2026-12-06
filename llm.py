@@ -128,3 +128,54 @@ def ask_llm(question, lang, name, context_items):
         return text or None
     except Exception:
         return None
+
+def select_match(question, lang, candidates):
+    """Return the index of a matching saved QA candidate, never generated text.
+
+    Gemini is only a semantic selector. The caller must return the original
+    answer stored in qa.json. None means no safe match.
+    candidates: list of {id, q, score}; score is the local retrieval score.
+    """
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key or not candidates:
+        return None
+    try:
+        import httpx
+        import re
+        lines = []
+        for i, item in enumerate(candidates):
+            lines.append(f"{i}. {item.get('q', '')}")
+        if lang == "ar":
+            prompt = (
+                "أنت مصنف تطابق للأسئلة المحفوظة فقط. مهمتك اختيار السؤال المحفوظ "
+                "الذي له نفس معنى سؤال المستخدم، حتى مع اختلاف الصياغة أو العامية. "
+                "لا تجب عن السؤال ولا تضف أي معلومة. إذا لم يوجد تطابق واضح أو كان "
+                "السؤال خارج موضوعات القائمة فأخرج -1 فقط. أخرج رقمًا واحدًا فقط.\n"
+                f"سؤال المستخدم: {question}\nالأسئلة المحفوظة:\n" + "\n".join(lines)
+            )
+        else:
+            prompt = (
+                "You are a strict matcher for saved FAQ questions only. Select the "
+                "saved question with the same meaning, allowing paraphrases. Do not "
+                "answer or add information. If no clear match exists or the question "
+                "is outside the listed topics, output -1 only. Output one integer only.\n"
+                f"User question: {question}\nSaved questions:\n" + "\n".join(lines)
+            )
+        response = httpx.post(
+            _URL.format(model=MODEL),
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json={"contents": [{"parts": [{"text": prompt}]}],
+                  "generationConfig": {"temperature": 0, "maxOutputTokens": 8}},
+            timeout=TIMEOUT,
+        )
+        if response.status_code != 200:
+            return None
+        parts = response.json()["candidates"][0]["content"]["parts"]
+        result = "".join(p.get("text", "") for p in parts).strip()
+        if not re.fullmatch(r"-?\\d+", result):
+            return None
+        index = int(result)
+        return index if 0 <= index < len(candidates) else None
+    except Exception:
+        return None
+
