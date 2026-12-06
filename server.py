@@ -106,9 +106,10 @@ def dept_overview(raw, lang):
 #   صناعي 3 سنين 92.71 و صناعي 5 سنين 75.00: بوابة الحكومة المصرية للتنسيق، بيان الحد الأدنى 2026
 #   https://tansik.digital.gov.eg/application/certificates/fani/Limits/2026/1.html  (3 سنوات)
 #   https://tansik.digital.gov.eg/application/certificates/fani/Limits/2026/2.html  (5 سنوات)
+#   ثانوية عامة علمي رياضة 62.8: https://shbabbek.com/show/283374 (22-9-2026)
 ADM_YEAR = 2026
 ADM_MIN = {
-    "thanaweya": None,     # لا يوجد رقم رسمي موثق لدينا للثانوية العامة
+    "thanaweya": 62.8,     # ثانوية عامة - علمي رياضة (تنسيق 2026)
     "sanaye3": 92.71,      # ثانوي صنايع / دبلوم فني 3 سنين (تنسيق 2026)
     "diploma5": 75.0,      # دبلوم فني 5 سنين (تنسيق 2026)
     "institute2": None,    # معهد سنتين: مفيش حد أدنى منشور لوحده ← حطه هنا لو شؤون الطلاب أدتهولك
@@ -241,7 +242,7 @@ def cert_answer(cert, score, lang, n, with_papers=False):
             parts.append("الحدود الدنيا المعلنة في تنسيق 2026: دبلوم 3 سنين 92.71%، ودبلوم 5 سنين 75%.")
         elif mn is None:
             parts.append("ومفيش رقم منشور لمعهد السنتين، فمش هخترع واحد. الأرقام الرسمية لتنسيق 2026: "
-                         "دبلوم 3 سنين 92.71%، ودبلوم 5 سنين 75%. "
+                         "دبلوم 3 سنين 92.71%، دبلوم 5 سنين 75%، ثانوية عامة علمي رياضة 62.8%. "
                          "اسأل شؤون الطلاب (مبنى G) عن وضع معهد السنتين قبل أي خطوة.")
         else:
             parts.append("الحد الأدنى المعلن في تنسيق 2026 حوالي " + _num(mn) + "%.")
@@ -266,7 +267,7 @@ def cert_answer(cert, score, lang, n, with_papers=False):
         parts.append("Published 2026 Tansik minimums: 3-year diploma 92.71%, 5-year diploma 75%.")
     elif mn is None:
         parts.append("There is no published figure for 2-year institutes, and I won't invent one. "
-                     "The official 2026 figures: 3-year diploma 92.71%, and 5-year diploma 75%. "
+                     "The official 2026 figures: 3-year diploma 92.71%, 5-year diploma 75%, Thanaweya Amma science-math 62.8%. "
                      "Please ask Student Affairs (Building G) about 2-year institutes before taking any step.")
     else:
         parts.append("The published 2026 Tansik minimum is about " + _num(mn) + "%.")
@@ -480,8 +481,12 @@ def chat(r: Req):
         return {**base, "answer": ICON.get(cid, "🎓") + " " + text, "category": cat["name" if lang == "ar" else "name_en"], "cid": cid, "id": items[0]["id"], "followups": [d["qs"][0] for d in items[:4]]}
     last = r.last_id if r.last_id is not None else next((h.id for h in reversed(r.history) if h.id is not None), None)
     E = ENG[lang]; top, rest = E.search(stripped, last); close = False
-    if not top:                                  # أقرب موضوع بثقة متوسطة (بدل الرفض الكامل)
-        qt = E.T.toks(stripped); rk = E.rank(qt, None)
+    year_fee_query = bool(
+        re.search(r"(20\d{2})", raw)
+        and re.search(r"(مصروف|مصاريف|رسوم|tuition|fees)", raw, re.I)
+    )
+    qt = E.T.toks(stripped); rk = E.rank(qt, None)
+    if not top and not year_fee_query:          # لا نقبل إجابة تقريبية للمصروفات في سنة محددة
         if rk and rk[0][0] >= FLOOR[lang] and len(qt) >= 2:
             m = getattr(E.T, "match", None) or __import__("nlp").match
             if sum(any(m(tq, x) for x in rk[0][1]["qt"]) for tq in qt) >= 2: top, rest, close = rk[0], rk[1:4], True
@@ -491,22 +496,21 @@ def chat(r: Req):
         # local "I don't know" answer below; the chat never breaks.
         ai = None
         if llm.is_configured():
-            ctx = [{"q": x["qs"][0], "a": x["ans"]} for _, x in E.rank(qt, None)[:5]]
-            ai = llm.ask_llm(raw, lang, n, ctx)
+            ctx = [
+                {"q": x["qs"][0], "a": x["ans"]}
+                for score, x in rk[:5]
+                if not year_fee_query and score >= FLOOR[lang]
+            ]
+            if ctx:
+                ai = llm.ask_llm(raw, lang, n, ctx)
         if ai:
             return {**base, "answer": ai, "source": "ai", "followups": sugg(lang)}
         return {**base, "answer": t["none"].format(n=n), "followups": sugg(lang)}
     s, d = top; it = d["it"]
     lead = (random.choice(t["leads"]).format(n=n) + " ") if r.turn % 2 == 0 else ""
     paras = [d["ans"]]
-    # إجابة أطول وأوضح: معلومة مرتبطة من نفس القسم + نبذة عن القسم
-    qt = E.T.toks(stripped); used = {d["id"]}
-    rel = [x for sc, x in E.rank(qt, None)[:8] if x["cat"]["id"] == d["cat"]["id"] and x["id"] != d["id"] and sc >= max(0.35, FLOOR[lang])][:1]
-    for x in rel:
-        paras.append((("💡 ومن المعلومات المرتبطة: " if lang == "ar" else "💡 Related to this: ") + x["ans"])); used.add(x["id"])
-    ov_t = OVER.get(d["cat"]["id"]); ctx = (ov_t[2] if lang == "ar" else ov_t[3]) if ov_t else ""
-    if ctx and len(" ".join(paras)) < 420 and ctx[:40] not in " ".join(paras):
-        paras.append((("📌 نبذة عن القسم: " if lang == "ar" else "📌 Background: ") + ctx))
+    # اعرض الإجابة الأساسية فقط، دون إضافة معلومات قد لا ترتبط بالسؤال
+    used = {d["id"]}
     if close:
         pre = (f"🔎 لم أجد إجابة مطابقة تمامًا يا {n}، لكن أقرب موضوع هو «{d['qs'][0]}»:" if lang == "ar" else f"🔎 I couldn't find an exact match, {n}, but the closest topic is \"{d['qs'][0]}\":")
         text = pre + "\n\n" + "\n\n".join(paras)

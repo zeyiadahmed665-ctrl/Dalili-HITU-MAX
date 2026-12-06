@@ -22,7 +22,7 @@ Setup (the key is the owner's, never put it in code or git)
 Config (environment variables)
 ------------------------------
 GEMINI_API_KEY   your key (empty = AI off, local engine only)
-GEMINI_MODEL     default: gemini-2.5-flash (free tier)
+GEMINI_MODEL     default: gemini-3.5-flash-lite (free tier)
 LLM_TIMEOUT      seconds per AI call, default 8 (Vercel Hobby is fast
                  to time out, so keep this small; the local answer is
                  the fallback anyway)
@@ -52,7 +52,7 @@ def _load_dotenv():
 
 _load_dotenv()
 
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "8"))
 _URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -66,24 +66,26 @@ def status():
     return {"enabled": is_configured(), "provider": "gemini",
             "model": MODEL, "configured": is_configured()}
 
-
 _SYS_AR = (
-    "أنت دليلي، مساعد ذكي لجامعة حلوان التكنولوجية الدولية HITU. "
-    "رد بالعربية باللهجة المصرية، بأسلوب ودود ومختصر، واستخدم اسم المستخدم أحياناً. "
-    "اعتمد فقط على معلومات الجامعة التالية من قاعدة البيانات، ولا تخترع أرقام مصاريف "
-    "أو أسماء أو تواريخ أو روابط. لو الإجابة مش موجودة في المعلومات، قول بصراحة إنك "
-    "مش عارف واقترح يسأل شؤون الطلاب أو الصفحة الرسمية للجامعة على فيسبوك."
+    "أنت دليلي، مساعد جامعة حلوان التكنولوجية الدولية HITU. "
+    "استخدم معلومات السياق المرسل إليك فقط، ولا تستخدم معرفتك العامة. "
+    "لا تجب إلا إذا كان السياق يدعم الإجابة بوضوح. "
+    "إذا كانت المعلومة غير موجودة أو غير كافية، قل إنها غير متاحة في قاعدة البيانات "
+    "واقترح الرجوع إلى شؤون الطلاب. "
+    "ممنوع تخمين أو اختراع المصروفات أو التنسيق أو الشروط أو التخصصات أو المواعيد أو الأسماء أو الروابط. "
+    "افهم اختلاف صياغة السؤال والأخطاء الإملائية دون تغيير الحقائق. "
+    "أجب فقط عن أسئلة HITU، وباللهجة المصرية الواضحة والمختصرة."
 )
 _SYS_EN = (
-    "You are Dalili, a smart guide for Helwan International Technological "
-    "University (HITU). Answer in English, friendly and brief. Use only the "
-    "university information below from the knowledge base. Never invent fees, "
-    "names, dates or links. If the answer is not in the information, say so "
-    "honestly and suggest asking Student Affairs or the university's official "
-    "Facebook page."
+    "You are Dalili, an assistant for HITU. Use only the supplied context. "
+    "Never use general knowledge to answer university questions. "
+    "Answer only when the context clearly supports the answer. "
+    "If information is missing or insufficient, say it is unavailable "
+    "and recommend contacting Student Affairs. "
+    "Never invent fees, admission scores, requirements, programs, dates, names, or links. "
+    "Understand different wording and spelling without changing facts. "
+    "Politely decline questions unrelated to HITU. Keep answers concise."
 )
-
-
 def ask_llm(question, lang, name, context_items):
     """Ask Gemini, grounded in qa.json context. Returns text or None.
 
@@ -102,13 +104,12 @@ def ask_llm(question, lang, name, context_items):
     )
     if lang == "ar":
         prompt = (
-            f"{_SYS_AR}\n\nاسم المستخدم: {name}\n\n"
+            f"{_SYS_AR}\n\n"
             f"معلومات الجامعة:\n{ctx or 'لا توجد معلومات مطابقة.'}\n\n"
             f"سؤال المستخدم: {question}\n\nالإجابة:"
         )
     else:
         prompt = (
-            f"{_SYS_EN}\n\nUser's name: {name}\n\n"
             f"University information:\n{ctx or 'No matching information.'}\n\n"
             f"User's question: {question}\n\nAnswer:"
         )
@@ -117,7 +118,7 @@ def ask_llm(question, lang, name, context_items):
             _URL.format(model=MODEL),
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},
             json={"contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"temperature": 0.3, "maxOutputTokens": 500}},
+                  "generationConfig": {"temperature": 0.1, "maxOutputTokens": 500}},
             timeout=TIMEOUT,
         )
         if r.status_code != 200:

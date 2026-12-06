@@ -181,9 +181,9 @@ A: The admission steps 📝 are simple: first, register your wishes in the elect
 A: The admission requirements 📋 are: you must hold a Thanaweya Amma certificate or an approved technical diploma, be nominated through the electronic Tansik, and must not have been previously nominated to another technological university. Admission is based on your score and your wishes. 👌
 
 **س: ايه هو الحد الادني للقبول السنه اللي فاتت**  
-ج: دي مؤشرات من السنة اللي فاتت بس يا صديقي، والحد النهائي بيتحدد كل سنة من التنسيق ⚠️: دبلوم فني نظام 3 سنوات حوالي 95.57%، ودبلوم فني نظام 5 سنوات حوالي 85%، وثانوية عامة علمي رياضة حوالي 63.7%. يعني لازم تتأكد من تنسيق السنة دي قبل ما تعتمد على أي رقم. 💡  
+ج: الحدود المنشورة في تنسيق 2026 للدبلومات الفنية هي: 92.71% لدبلوم 3 سنوات و75% لدبلوم 5 سنوات. لم نتحقق من حد أدنى رسمي للثانوية العامة علمي رياضة؛ راجع موقع التنسيق أو شؤون الطلاب للتأكد. 💡
 **Q: What were the minimum admission scores last year?**  
-A: These are last-year indicators only, and the final limits are set by Tansik each year ⚠️: about 95.57% for a 3-year technical diploma, about 85% for a 5-year technical diploma, and about 63.7% for Thanaweya Amma science-math. Always confirm this year Tansik limits before relying on any number. 💡
+A: The published 2026 Tansik minimums for technical diplomas are 92.71% for a 3-year diploma and 75% for a 5-year diploma. We have not verified an official minimum for Thanaweya Amma science-math; please check the official Tansik website or Student Affairs. 💡
 
 **س: هل في توزيع جغرافي في القبول**  
 ج: لا يا صديقي 👌، القبول في الجامعة مفيهوش توزيع جغرافي، يعني تقدر تقدم من أي محافظة، والقبول بيكون حسب المجموع والرغبات في التنسيق. ✨  
@@ -310,7 +310,7 @@ A: Each document has its place 📄: the computerized birth certificate comes fr
 ج: استمارات التجنيد للذكور من الأوراق المطلوبة حسب الحالة، وبتتقدم مع أوراق التقديم في شؤون الطلبة (مبنى G).  
 
 **س: عرفني لو مجموعي أقل من الحد الأدنى أعمل ايه؟**  
-ج: لو مجموعك أقل من الحدود الاسترشادية (95.57% دبلوم 3 سنين، 85% دبلوم 5 سنين، 63.7% علمي رياضة)، اسأل شؤون الطلاب عن البدائل المتاحة، وتابع التنسيق لأن الحدود النهائية بتتحدد كل سنة من التنسيق.  
+ج: لو مجموعك أقل من الحدود المنشورة في تنسيق 2026 للدبلومات (92.71% لدبلوم 3 سنوات و75% لدبلوم 5 سنوات)، اسأل شؤون الطلاب عن البدائل المتاحة. وبالنسبة للثانوية العامة علمي رياضة، راجع موقع التنسيق للتأكد من الحد الرسمي.
 
 **س: قولي أدفع المصاريف ازاي؟**  
 ج: بتستلم كود الطالب من مبنى F، وبتختم إذن الدفع في مبنى D عند مكتب العميد والسكرتيرة، وبعدها بتدفع المصاريف. المصاريف حسب رد الصفحة الرسمية للجامعة: 15,000 جنيه في أول سنتين و20,000 جنيه في تالتة ورابعة، وبتتعلن كل سنة فاتأكد من شؤون الطلاب قبل الدفع. ⚠️  
@@ -829,9 +829,9 @@ A: Student activities 🎒 vary from year to year, so it is best to ask Student 
 A: The difference is simple 📖: the diploma comes after the first two years in the 2+2 system, and the Technological Bachelor comes after four years in total when you complete the other two years, subject to the program rules. The diploma is a qualification, and the bachelor is a higher degree that opens more job opportunities. ✨
 
 **س: الجامعه بتقبل ثانويه عامه ولا دبلوم بس**  
-ج: الجامعة بتقبل الثانوية العامة والدبلوم الفني المعتمد 😊، والقبول بيكون عن طريق التنسيق الإلكتروني حسب المجموع والرغبات. ومن المؤشرات اللي فاتت: ثانوية عامة علمي رياضة حوالي 63.7%، ودبلوم 3 سنوات حوالي 95.57%، ودبلوم 5 سنوات حوالي 85%، ودي مؤشرات السنة اللي فاتت بس، والحد النهائي بيتحدد كل سنة من التنسيق. 💡  
+ج: الجامعة بتقبل الثانوية العامة والدبلوم الفني المعتمد 😊، والقبول بيكون عن طريق التنسيق الإلكتروني حسب المجموع والرغبات. الحدود المنشورة في تنسيق 2026 للدبلومات هي 92.71% لدبلوم 3 سنوات و75% لدبلوم 5 سنوات. لم نتحقق من حد رسمي للثانوية العامة علمي رياضة؛ راجع موقع التنسيق للتأكد. 💡
 **Q: Does HITU accept Thanaweya Amma or only technical diplomas?**  
-A: The university accepts Thanaweya Amma and approved technical diplomas 😊, and admission is through the electronic Tansik based on score and wishes. Last-year indicators were: about 63.7% for Thanaweya Amma science-math, about 95.57% for a 3-year diploma, and about 85% for a 5-year diploma. These are last-year indicators only, and the final limits are set by Tansik each year. 💡
+A: The university accepts Thanaweya Amma and approved technical diplomas 😊, and admission is through the electronic Tansik based on score and preferences. The published 2026 minimums are 92.71% for a 3-year technical diploma and 75% for a 5-year technical diploma. We have not verified an official minimum for Thanaweya Amma science-math; please check the official Tansik website. 💡
 
 **س: احكيلي في سكن للطلبة المغتربين؟**  
 ج: مفيش إعلان رسمي عن سكن جامعي في المصادر المتاحة، فاسأل شؤون الطلاب (مبنى G) عن السكن والبدائل المتاحة للمغتربين.  
