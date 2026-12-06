@@ -172,7 +172,7 @@ def select_match(question, lang, candidates):
             return None
         parts = response.json()["candidates"][0]["content"]["parts"]
         result = "".join(p.get("text", "") for p in parts).strip()
-        if not re.fullmatch(r"-?\\d+", result):
+        if not re.fullmatch(r"-?\d+", result):
             return None
         index = int(result)
         return index if 0 <= index < len(candidates) else None
